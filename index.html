@@ -529,6 +529,12 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:2px 0;width:100%}
       <div><button type="button" class="btn" id="addPreset">＋ 添加预设</button></div>
     </div>
     <hr class="sep">
+    <div class="field">
+      <span class="lbl">导入安排</span>
+      <div><label class="btn" for="importFile" style="display:inline-block;cursor:pointer">选择 JSON 文件…</label><input type="file" id="importFile" accept=".json,application/json" hidden></div>
+      <p class="hint">导入别处做好的计划（格式和备份文件一样：weeks / todos）。只会新增，已经有的项目不会被覆盖，可以重复导入。</p>
+    </div>
+    <hr class="sep">
     <div class="field" id="acctBox"></div>
     <div class="actions">
       <div class="spacer"></div>
@@ -1207,6 +1213,39 @@ function openSettings(){
 $("acctBox").addEventListener("click", e=>{
   if (e.target.id === "signOut") { $("setOverlay").classList.remove("show"); store.A.signOut(store.auth); }
   if (e.target.id === "reMigrate") { $("setOverlay").classList.remove("show"); lsSet("migrated:"+store.user.uid, false); offerMigrate(); }
+});
+// ---------- import: add events / to-dos from a JSON file, never overwriting what is already there ----------
+$("importFile").addEventListener("change", async e=>{
+  const f = e.target.files && e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  if (store.mode === "signedout") { toast("先登录再导入"); return; }
+  let data;
+  try{ data = JSON.parse(await f.text()); }catch(err){ toast("这个文件不是有效的 JSON"); return; }
+  const weeks = (data && typeof data.weeks === "object" && data.weeks) || {};
+  const keys = Object.keys(weeks).filter(k => /^w\d{4}-\d{2}-\d{2}$/.test(k));
+  const inTodos = sanitizeTodos(data && data.todos);
+  const nEv = keys.reduce((a,k)=>a + sanitizeEvents((weeks[k]||{}).events).length, 0);
+  if (!nEv && !inTodos.length) { toast("文件里没有可导入的项目"); return; }
+  $("setOverlay").classList.remove("show");
+  if (!(await ask(`文件里有 ${nEv} 个时间块${inTodos.length?`、${inTodos.length} 条待办`:""}，要导入吗？已经存在的不会被覆盖。`, "导入"))) return;
+  flushNow();
+  let added = 0;
+  for (const k of keys){
+    const incoming = sanitizeEvents((weeks[k]||{}).events); if (!incoming.length) continue;
+    const cur = await readWeekFull(k); if (cur === null) { toast("导入中断，检查网络后再试"); return; }
+    const ids = new Set(cur.events.map(x=>x.id));
+    const fresh = incoming.filter(x=>!ids.has(x.id)); if (!fresh.length) continue;
+    added += fresh.length;
+    const merged = cur.events.concat(fresh);
+    if (k === weekKey(weekStart)) { events = merged; changed(); } else writeWeek(k, merged);
+  }
+  let addedT = 0;
+  if (inTodos.length){
+    const ids = new Set(todos.map(t=>t.id));
+    const fresh = inTodos.filter(t=>!ids.has(t.id));
+    if (fresh.length) { addedT = fresh.length; todos = todos.concat(fresh); todosChanged(); }
+  }
+  toast(added || addedT ? `已导入 ${added} 个时间块${addedT?`、${addedT} 条待办`:""}` : "都已经导入过了");
 });
 $("presetRows").addEventListener("click", e=>{ const b = e.target.closest("[data-del]"); if (b) b.parentElement.remove(); });
 $("addPreset").onclick = ()=>{ $("presetRows").insertAdjacentHTML("beforeend", presetRow({title:"",len:60,cat:"study"})); const ins = $("presetRows").querySelectorAll('input[type=text]'); ins[ins.length-1].focus(); };
