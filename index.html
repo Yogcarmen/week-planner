@@ -233,6 +233,10 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:2px 0;width:100%}
 
 /* ---------- to-do: day-header rows + drawer ---------- */
 .tdl{display:flex;flex-direction:column;gap:2px;margin-top:2px}
+.td-ghost{position:fixed;z-index:80;pointer-events:none;background:var(--sheet);color:var(--ink);box-shadow:var(--shadow);padding:5px 10px;border-radius:7px;font-size:12.5px;border-left:3px solid var(--cc);max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:translate(-50%,-130%)}
+.dayhead.drop,.side.drop{outline:2px dashed var(--accent);outline-offset:-3px;background:var(--accent-soft)}
+body.td-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.dayhead .td[data-tid],#sideList .td-row{touch-action:pan-y;-webkit-touch-callout:none}
 .td{display:flex;align-items:center;gap:5px;border:0;background:transparent;padding:1px 0;font-size:11.5px;text-align:left;color:var(--ink);min-width:0;width:100%}
 .td .bx{flex:none;width:12px;height:12px;border-radius:3px;border:1.5px solid var(--cc);display:flex;align-items:center;justify-content:center;font-size:9px;color:#fff;line-height:1}
 .td.done .bx{background:var(--cc)}
@@ -529,12 +533,6 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:2px 0;width:100%}
       <div><button type="button" class="btn" id="addPreset">＋ 添加预设</button></div>
     </div>
     <hr class="sep">
-    <div class="field">
-      <span class="lbl">导入安排</span>
-      <div><label class="btn" for="importFile" style="display:inline-block;cursor:pointer">选择 JSON 文件…</label><input type="file" id="importFile" accept=".json,application/json" hidden></div>
-      <p class="hint">导入别处做好的计划（格式和备份文件一样：weeks / todos）。只会新增，已经有的项目不会被覆盖，可以重复导入。</p>
-    </div>
-    <hr class="sep">
     <div class="field" id="acctBox"></div>
     <div class="actions">
       <div class="spacer"></div>
@@ -742,7 +740,6 @@ function loadWeek(){
       committed = {events: copyList(events), days: copyDays(days)};
       renderAll();
       if (afterLoad && !snap.metadata.fromCache) { const f = afterLoad; afterLoad = null; f(); }
-      if (!snap.metadata.fromCache && !planChecked) setTimeout(checkAutoPlan, 300);
       if (quickWS && !snap.metadata.fromCache) recordQuickWS();
     }, err => {
       clearTimeout(store.loadT);
@@ -754,7 +751,6 @@ function loadWeek(){
   committed = {events: copyList(events), days: copyDays(days)};
   renderAll();
   if (afterLoad && store.mode === "local") { const f = afterLoad; afterLoad = null; f(); }
-  if (store.mode === "local" && !planChecked) setTimeout(checkAutoPlan, 300);
   if (quickWS && store.mode === "local") recordQuickWS();
 }
 let afterLoad = null;   // runs once the newly shown week has loaded from the server
@@ -1216,77 +1212,6 @@ $("acctBox").addEventListener("click", e=>{
   if (e.target.id === "signOut") { $("setOverlay").classList.remove("show"); store.A.signOut(store.auth); }
   if (e.target.id === "reMigrate") { $("setOverlay").classList.remove("show"); lsSet("migrated:"+store.user.uid, false); offerMigrate(); }
 });
-// ---------- import: add events / to-dos from a JSON file, never overwriting what is already there ----------
-// shared by the file picker and the auto plan below
-// replacePrefixes: an updated version of the same plan; its older, not-yet-done items are dropped first
-async function applyPlan(data){
-  const weeks = (data && typeof data.weeks === "object" && data.weeks) || {};
-  const keys = Object.keys(weeks).filter(k => /^w\d{4}-\d{2}-\d{2}$/.test(k));
-  const inTodos = sanitizeTodos(data && data.todos);
-  const rp = (Array.isArray(data && data.replacePrefixes) ? data.replacePrefixes : []).map(String).filter(x => /^[a-z0-9]{2,8}$/i.test(x));
-  const stale = x => !x.done && rp.some(pre => String(x.id).startsWith(pre));
-  flushNow();
-  let added = 0, removed = 0;
-  for (const k of keys){
-    const incoming = sanitizeEvents((weeks[k]||{}).events);
-    const isCur = k === weekKey(weekStart);
-    // the week on screen is already in memory; reading it again from the server can fail offline
-    const cur = isCur ? {events: copyList(events)} : await readWeekFull(k);
-    if (cur === null) return {ok:false, why:"读取 "+k.slice(1)+" 那一周失败（网络连不上同步服务器）"};
-    const kept = cur.events.filter(x => !stale(x));
-    const ids = new Set(kept.map(x=>x.id));
-    const fresh = incoming.filter(x=>!ids.has(x.id));
-    if (!fresh.length && kept.length === cur.events.length) continue;
-    added += fresh.length; removed += cur.events.length - kept.length;
-    const merged = kept.concat(fresh);
-    if (isCur) { events = merged; changed(); flushNow(); } else await writeWeek(k, merged);
-  }
-  let addedT = 0;
-  if (inTodos.length || rp.length){
-    const kept = todos.filter(t => !stale(t));
-    const ids = new Set(kept.map(t=>t.id));
-    const fresh = inTodos.filter(t=>!ids.has(t.id));
-    if (fresh.length || kept.length !== todos.length) { addedT = fresh.length; todos = kept.concat(fresh); todosChanged(); }
-  }
-  return {ok:true, added, removed, addedT};
-}
-const planMsg = r => r.ok ? (r.added||r.addedT||r.removed ? `已导入 ${r.added} 个时间块${r.addedT?`、${r.addedT} 条待办`:""}${r.removed?`，替换掉旧版的 ${r.removed} 个`:""}。` : "这份计划已经在时间轴上了，没有需要改的。") : ("没导入成功：" + r.why + "。刷新页面后再试一次。");
-$("importFile").addEventListener("change", async e=>{
-  const f = e.target.files && e.target.files[0]; e.target.value = "";
-  if (!f) return;
-  if (store.mode === "signedout") { toast("先登录再导入"); return; }
-  let data;
-  try{ data = JSON.parse(await f.text()); }catch(err){ toast("这个文件不是有效的 JSON"); return; }
-  const nEv = Object.values((data && data.weeks) || {}).reduce((a,w)=>a + sanitizeEvents((w||{}).events).length, 0);
-  const nT = sanitizeTodos(data && data.todos).length;
-  if (!nEv && !nT) { toast("文件里没有可导入的项目"); return; }
-  $("setOverlay").classList.remove("show");
-  const rp = Array.isArray(data.replacePrefixes) && data.replacePrefixes.length;
-  if (!(await ask(`文件里有 ${nEv} 个时间块${nT?`、${nT} 条待办`:""}，要导入吗？${rp?"同一份计划的旧版本里还没完成的项目会先被移除，已经完成的保留。":"已经存在的不会被覆盖。"}`, "导入"))) return;
-  const r = await applyPlan(data);
-  await ask(planMsg(r), "好");
-});
-
-// ---------- auto plan: plans/plan.json in this repo is applied once per version, no clicking needed ----------
-let planChecked = false;
-async function checkAutoPlan(){
-  if (planChecked || store.mode === "signedout") return;
-  planChecked = true;
-  let data;
-  try{ const res = await fetch("plans/plan.json?t=" + Date.now(), {cache:"no-store"}); if (!res.ok) return; data = await res.json(); }catch(e){ return; }
-  const ver = data && String(data.version || ""); if (!ver) return;
-  const key = "plan:" + (store.user ? store.user.uid : "local");
-  let applied = lsGet(key);
-  if (store.mode === "cloud") {
-    try{ const s = await store.F.getDoc(store.F.doc(store.fs, "users", store.user.uid, "meta", "plan")); if (s.exists()) applied = (s.data()||{}).version; }catch(e){}
-  }
-  if (applied === ver) return;
-  const r = await applyPlan(data);
-  if (!r.ok) { planChecked = false; toast("计划没更新上：" + r.why, 5000); return; }
-  lsSet(key, ver);
-  if (store.mode === "cloud") store.F.setDoc(store.F.doc(store.fs, "users", store.user.uid, "meta", "plan"), {version: ver, at: Date.now()}).catch(()=>{});
-  toast("已更新到最新计划（" + (data.title || ver) + "）" + (r.removed ? `，替换了 ${r.removed} 个旧块` : ""), 5000);
-}
 $("presetRows").addEventListener("click", e=>{ const b = e.target.closest("[data-del]"); if (b) b.parentElement.remove(); });
 $("addPreset").onclick = ()=>{ $("presetRows").insertAdjacentHTML("beforeend", presetRow({title:"",len:60,cat:"study"})); const ins = $("presetRows").querySelectorAll('input[type=text]'); ins[ins.length-1].focus(); };
 $("setCancel").onclick = ()=> $("setOverlay").classList.remove("show");
@@ -1475,7 +1400,7 @@ function endDrag(e, cancelled){
 }
 window.addEventListener("pointerup", e=>endDrag(e,false));
 window.addEventListener("pointercancel", e=>endDrag(e,true));
-document.addEventListener("touchmove", e=>{ if (drag && drag.active) e.preventDefault(); }, {passive:false});
+document.addEventListener("touchmove", e=>{ if ((drag && drag.active) || (tdDrag && tdDrag.active)) e.preventDefault(); }, {passive:false});
 grid.addEventListener("contextmenu", e=>{ if (e.target.closest(".ev")) e.preventDefault(); });
 
 // ---------- wake / sleep per day ----------
@@ -1606,6 +1531,7 @@ $("todoAdd").addEventListener("submit", e=>{
   $("tdTitle").value = ""; todosChanged();
 });
 $("sideList").addEventListener("click", e=>{
+  if (tdSuppress) { e.stopPropagation(); return; }
   const ck = e.target.closest("[data-tck]"); if (ck) { toggleTodo(ck.dataset.tck); return; }
   const ed = e.target.closest("[data-tedit]"); if (ed) openTodoEditor(ed.dataset.tedit);
 });
@@ -1624,6 +1550,7 @@ $("todoList").addEventListener("click", e=>{
 });
 grid.addEventListener("click", e=>{
   const b = e.target.closest(".td"); if (!b) return;
+  if (tdSuppress) { e.stopPropagation(); e.preventDefault(); return; }
   e.stopPropagation();
   if (b.dataset.tmore) openTodos(); else toggleTodo(b.dataset.tid);
 }, true);
@@ -1794,6 +1721,69 @@ document.querySelectorAll("#statOverlay [data-sm]").forEach(b => b.onclick = () 
 $("statPrev").onclick = ()=>{ statAnchor = statMode === "week" ? addDays(statAnchor,-7) : new Date(statAnchor.getFullYear(), statAnchor.getMonth()-1, 1); renderStats(); };
 $("statNext").onclick = ()=>{ statAnchor = statMode === "week" ? addDays(statAnchor,7) : new Date(statAnchor.getFullYear(), statAnchor.getMonth()+1, 1); renderStats(); };
 
+// ---------- drag a to-do to another day (header rows and the undated side list) ----------
+let tdDrag = null, tdSuppress = false;
+function tdTargetAt(x, y){
+  const side = $("sideTodos"), sr = side.getBoundingClientRect();
+  if (side.offsetParent && x >= sr.left && x <= sr.right && y >= sr.top && y <= sr.bottom) return {side:true};
+  const cols = grid.querySelectorAll(".daycol");
+  for (const c of cols){ const r = c.getBoundingClientRect(); if (x >= r.left && x < r.right) return {d:+c.dataset.d}; }
+  return null;
+}
+function tdMark(t){
+  document.querySelectorAll(".dayhead.drop,.side.drop").forEach(e=>e.classList.remove("drop"));
+  if (!t) return;
+  if (t.side) $("sideTodos").classList.add("drop");
+  else { const h = grid.querySelectorAll(".dayhead")[t.d]; if (h) h.classList.add("drop"); }
+}
+function tdActivate(){
+  if (!tdDrag) return;
+  const t = todos.find(x=>x.id===tdDrag.id); if (!t) { tdDrag = null; return; }
+  tdDrag.active = true;
+  const g = document.createElement("div"); g.className = "td-ghost " + kcls(t.cat); g.textContent = t.title;
+  document.body.appendChild(g); tdDrag.ghost = g; document.body.classList.add("td-dragging");
+  g.style.left = tdDrag.x + "px"; g.style.top = tdDrag.y + "px";
+  try{ navigator.vibrate && navigator.vibrate(12); }catch(_){}
+}
+document.addEventListener("pointerdown", e=>{
+  if (e.button) return;
+  const el = e.target.closest(".dayhead .td[data-tid], #sideList .td-row"); if (!el) return;
+  const id = el.dataset.tid || (el.querySelector("[data-tedit]")||{}).dataset?.tedit; if (!id) return;
+  tdDrag = {id, x0:e.clientX, y0:e.clientY, x:e.clientX, y:e.clientY, touch: e.pointerType !== "mouse", active:false, moved:false, timer:null};
+  if (tdDrag.touch) tdDrag.timer = setTimeout(()=>{ if (tdDrag && !tdDrag.moved) tdActivate(); }, 320);
+}, true);
+window.addEventListener("pointermove", e=>{
+  if (!tdDrag) return;
+  tdDrag.x = e.clientX; tdDrag.y = e.clientY;
+  if (!tdDrag.active){
+    if (Math.hypot(e.clientX-tdDrag.x0, e.clientY-tdDrag.y0) > (tdDrag.touch ? 8 : 4)) {
+      tdDrag.moved = true;
+      if (tdDrag.touch) { clearTimeout(tdDrag.timer); tdDrag = null; return; }   // finger is scrolling
+      tdActivate();
+    } else return;
+  }
+  if (!tdDrag || !tdDrag.ghost) return;
+  tdDrag.ghost.style.left = e.clientX + "px"; tdDrag.ghost.style.top = e.clientY + "px";
+  tdDrag.target = tdTargetAt(e.clientX, e.clientY); tdMark(tdDrag.target);
+});
+function tdEnd(cancelled){
+  if (!tdDrag) return;
+  clearTimeout(tdDrag.timer);
+  const dr = tdDrag; tdDrag = null;
+  if (!dr.active) return;
+  tdSuppress = true; setTimeout(()=>tdSuppress = false, 80);
+  if (dr.ghost) dr.ghost.remove();
+  document.body.classList.remove("td-dragging"); tdMark(null);
+  if (cancelled || !dr.target) return;
+  const t = todos.find(x=>x.id===dr.id); if (!t) return;
+  const nd = dr.target.side ? "" : ymd(addDays(weekStart, dr.target.d));
+  if (nd === t.date) return;
+  t.date = nd; t.at = Date.now(); todosChanged();
+  toast(nd ? `已挪到 ${fmtDay(nd)}` : "已移到「没定日期」");
+}
+window.addEventListener("pointerup", ()=>tdEnd(false));
+window.addEventListener("pointercancel", ()=>tdEnd(true));
+
 // ---------- boot ----------
 if (/Android/i.test(navigator.userAgent) && matchMedia("(display-mode: standalone)").matches) document.documentElement.classList.add("app-android");
 const z = lsGet("zoom"); if (ZOOMS.includes(z)) hh = z; else if (innerWidth < 520) hh = 44;
@@ -1809,11 +1799,15 @@ function recordQuickWS(){
   try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
   const ln = logicalNow(), d = dayDiff(ln.day, weekStart);
   if (d < 0 || d > 6) return;
-  const cur = days[d] || {w:null, s:null};
+  const cur = days[d] || {w:null, s:null}, label = k === "w" ? "起床" : "睡觉";
   if (k === "s" && cur.w != null && ln.m <= cur.w) { toast("现在比今天记的起床时间还早，没有记录"); return; }
-  days[d] = {...cur, [k]: ln.m};
-  changed();
-  toast(k === "w" ? `已记起床 ${fmt(ln.m)}，早上好` : `已记睡觉 ${fmt(ln.m)}，晚安`, 4000);
+  // Android can relaunch the app with the shortcut's link (from recents / after being killed): never overwrite silently
+  let last = null; try{ last = JSON.parse(localStorage.getItem("wkplan:lastQuick")||"null"); }catch(e){}
+  try{ localStorage.setItem("wkplan:lastQuick", JSON.stringify({k, at:Date.now()})); }catch(e){}
+  const apply = () => { days[d] = {...(days[d]||{w:null,s:null}), [k]: ln.m}; changed(); toast(k === "w" ? `已记起床 ${fmt(ln.m)}，早上好` : `已记睡觉 ${fmt(ln.m)}，晚安`, 4000); };
+  if (cur[k] == null) { apply(); return; }
+  if (last && last.k === k && Date.now() - last.at < 3*3600*1000) return;    // a repeat of the same shortcut: ignore
+  ask(`今天已经记过${label} ${fmt(cur[k])}。要改成现在 ${fmt(ln.m)} 吗？`, "改成现在").then(yes => { if (yes) apply(); });
 }
 renderAll();
 requestAnimationFrame(scrollToNow);
