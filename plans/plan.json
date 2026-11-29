@@ -1,0 +1,524 @@
+{
+ "source": "Claude 12 月计划表 v3",
+ "replacePrefixes": [
+  "cp",
+  "c2"
+ ],
+ "createdAt": "2026-11-29T01:23:42.921Z",
+ "weeks": {
+  "w2026-11-28": {
+   "events": [
+    {
+     "id": "c320261130b1",
+     "d": 2,
+     "s": 960,
+     "len": 120,
+     "title": "查 Karavitis 的回复，吃饭",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "如果还没回，写好明早要发的跟进邮件。"
+    },
+    {
+     "id": "c320261130b3",
+     "d": 2,
+     "s": 1140,
+     "len": 120,
+     "title": "Proposal 定位修改（Liverpool 版底稿）",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "两个 50 分钟块。只改定位：研究问题的框架、与目标院系的契合、方法段的措辞。数据和结构都不动。"
+    },
+    {
+     "id": "c320261130b4",
+     "d": 2,
+     "s": 1275,
+     "len": 30,
+     "title": "USC 英语豁免邮件",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "打开已有草稿 USC_English_waiver_email.md，检查后发出。"
+    },
+    {
+     "id": "c320261201b1",
+     "d": 3,
+     "s": 540,
+     "len": 15,
+     "title": "查推荐表状态",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "CityU 的 Karavitis 那份没确认的话，马上发跟进邮件。同时看一眼 HKUST、USC、Berkeley 的推荐人状态。"
+    },
+    {
+     "id": "c320261201b2",
+     "d": 3,
+     "s": 555,
+     "len": 105,
+     "title": "文书同步（1 小时 45 分）",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "把新 proposal 的定位改动同步到各校文书。顺序：HKUST → CityU → USC → Berkeley。"
+    },
+    {
+     "id": "c320261201b3",
+     "d": 3,
+     "s": 660,
+     "len": 75,
+     "title": "HKUST 上传、预览、提交",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "预览生成的 PDF，确认文件都对，提交，截图确认页。"
+    },
+    {
+     "id": "c320261201b5",
+     "d": 3,
+     "s": 780,
+     "len": 60,
+     "title": "CityU 提交（含 HKPFS 部分）",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "提交并截图。"
+    },
+    {
+     "id": "c320261201b6",
+     "d": 3,
+     "s": 840,
+     "len": 119,
+     "title": "缓冲：确认 HKPFS 推荐表已到",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "任何异常都在这段时间里处理。没事就出门走 20 分钟。"
+    },
+    {
+     "id": "c320261201b7",
+     "d": 3,
+     "s": 975,
+     "len": 90,
+     "title": "USC：上传 HEAR，检查，提交",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "确认英语豁免邮件已发。"
+    },
+    {
+     "id": "c320261201b9",
+     "d": 3,
+     "s": 1140,
+     "len": 90,
+     "title": "Berkeley ARE：审 Personal History Statement，提交",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": ""
+    },
+    {
+     "id": "c320261202b1",
+     "d": 4,
+     "s": 690,
+     "len": 45,
+     "title": "MIT 网申清单 + 给 Jessica Davis 发邮件",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "登录 MIT 网申，把要交的东西抄成清单；给 Jessica Davis 发三四句话，问悉尼联合博士 2 万词和 80% 的具体要求。"
+    },
+    {
+     "id": "c320261202b4",
+     "d": 4,
+     "s": 975,
+     "len": 100,
+     "title": "雅思诊断①：听力 + 阅读（做题）",
+     "cat": "study",
+     "plan": true,
+     "done": false,
+     "note": "各做一整套真题，严格计时：听力约 30 分钟，阅读 60 分钟。对答案，把分数填进上面的分数框。"
+    },
+    {
+     "id": "c320261203b1",
+     "d": 5,
+     "s": 690,
+     "len": 90,
+     "title": "MIT PS：素材 + 提纲",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "从 proposal 里拿三个素材：研究问题、你为什么会问这个问题、为什么是 MIT。然后每段写一句主旨。"
+    },
+    {
+     "id": "c320261203b4",
+     "d": 5,
+     "s": 975,
+     "len": 90,
+     "title": "雅思诊断②：写作 + 口语（做题）",
+     "cat": "study",
+     "plan": true,
+     "done": false,
+     "note": "写作 Task 1 20 分钟 + Task 2 40 分钟，计时；口语 Part 1–3 自录约 12 分钟，回听。对照评分标准，把最弱项写进上面的框里。"
+    },
+    {
+     "id": "c320261203b9",
+     "d": 5,
+     "s": 1305,
+     "len": 75,
+     "title": "MIT PS 第一段试写",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "（可选）写坏了也没关系。"
+    },
+    {
+     "id": "c320261204b1",
+     "d": 6,
+     "s": 690,
+     "len": 90,
+     "title": "Cambridge 网申清单（20 分钟）+ MIT PS 初稿上半",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "先确认 Cambridge 12/7 要交什么、几点截止，再写 PS。"
+    },
+    {
+     "id": "c320261204b4",
+     "d": 6,
+     "s": 975,
+     "len": 90,
+     "title": "雅思最弱项专练",
+     "cat": "study",
+     "plan": true,
+     "done": false,
+     "note": "练你框里写的那一项，练完立刻订正。"
+    },
+    {
+     "id": "c320261204b9",
+     "d": 6,
+     "s": 1305,
+     "len": 75,
+     "title": "MIT PS 初稿下半",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "今天的标准是“写完”，不是“写好”。"
+    }
+   ]
+  },
+  "w2026-12-05": {
+   "events": [
+    {
+     "id": "c320261205b2",
+     "d": 0,
+     "s": 975,
+     "len": 90,
+     "title": "雅思最弱项专练 + 口语 Part 1–3 自录",
+     "cat": "study",
+     "plan": true,
+     "done": false,
+     "note": ""
+    },
+    {
+     "id": "c320261205b5",
+     "d": 0,
+     "s": 1065,
+     "len": 60,
+     "title": "把 PS 初稿读一遍，只在空白处标问题",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "（可选）不改，只标。"
+    },
+    {
+     "id": "c320261206b0",
+     "d": 1,
+     "s": 540,
+     "len": 165,
+     "title": "雅思全真模考①：听力 → 阅读 → 写作",
+     "cat": "study",
+     "plan": true,
+     "done": false,
+     "note": "连续做，中间不看手机。"
+    },
+    {
+     "id": "c320261206b2",
+     "d": 1,
+     "s": 840,
+     "len": 60,
+     "title": "雅思 · 对答案、错题归类 + 口语模考",
+     "cat": "study",
+     "plan": true,
+     "done": false,
+     "note": "分数更新到上面的框里；最弱项变了就改掉。"
+    },
+    {
+     "id": "c320261206b3",
+     "d": 1,
+     "s": 960,
+     "len": 120,
+     "title": "Cambridge 材料",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "按 12/4 看到的清单准备。"
+    },
+    {
+     "id": "c320261206b5",
+     "d": 1,
+     "s": 1230,
+     "len": 60,
+     "title": "Cambridge 收尾",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "明天只剩检查和提交。"
+    },
+    {
+     "id": "c320261207b1",
+     "d": 2,
+     "s": 690,
+     "len": 60,
+     "title": "Cambridge 最后检查并提交",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "截图确认页。如果截止时间在中午之前，就把这一块提到早上 08:00。"
+    },
+    {
+     "id": "c320261207b4",
+     "d": 2,
+     "s": 975,
+     "len": 90,
+     "title": "雅思写作 Task 2 一篇 + 口语 Part 2 两题",
+     "cat": "study",
+     "plan": true,
+     "done": false,
+     "note": ""
+    },
+    {
+     "id": "c320261207b9",
+     "d": 2,
+     "s": 1305,
+     "len": 75,
+     "title": "MIT PS 第二稿",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "按 12/5 标的问题改。"
+    },
+    {
+     "id": "c320261208b1",
+     "d": 3,
+     "s": 690,
+     "len": 90,
+     "title": "MIT PS 第二稿 + CV 更新",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": ""
+    },
+    {
+     "id": "c320261208b4",
+     "d": 3,
+     "s": 975,
+     "len": 105,
+     "title": "雅思模考②：听力 + 阅读",
+     "cat": "study",
+     "plan": true,
+     "done": false,
+     "note": "严格计时，对答案。"
+    },
+    {
+     "id": "c320261208b9",
+     "d": 3,
+     "s": 1305,
+     "len": 75,
+     "title": "MIT PS 第三稿",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "（可选）"
+    },
+    {
+     "id": "c320261209b1",
+     "d": 4,
+     "s": 690,
+     "len": 90,
+     "title": "MIT PS 第三稿",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": ""
+    },
+    {
+     "id": "c320261209b4",
+     "d": 4,
+     "s": 975,
+     "len": 90,
+     "title": "雅思模考②：写作 + 口语",
+     "cat": "study",
+     "plan": true,
+     "done": false,
+     "note": "写作 60 分钟计时，口语自录。"
+    },
+    {
+     "id": "c320261209b9",
+     "d": 4,
+     "s": 1305,
+     "len": 30,
+     "title": "给导师发邮件（悉尼项目）+ 再申请一次成绩单",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "提醒项目需在 1/8 前递交，约一个沟通时间。"
+    },
+    {
+     "id": "c320261210b1",
+     "d": 5,
+     "s": 690,
+     "len": 90,
+     "title": "MIT：上传 CV、成绩单，检查推荐人状态",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": ""
+    },
+    {
+     "id": "c320261210b4",
+     "d": 5,
+     "s": 975,
+     "len": 90,
+     "title": "雅思：两次模考错题里的最弱项",
+     "cat": "study",
+     "plan": true,
+     "done": false,
+     "note": ""
+    },
+    {
+     "id": "c320261210b9",
+     "d": 5,
+     "s": 1305,
+     "len": 60,
+     "title": "MIT PS 定稿",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": ""
+    },
+    {
+     "id": "c320261211b1",
+     "d": 6,
+     "s": 690,
+     "len": 30,
+     "title": "准备考试物品",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "报名用的证件原件（护照）、确认邮件里的时间和地点、去考场的路线和出发时间、水。"
+    },
+    {
+     "id": "c320261211b4",
+     "d": 6,
+     "s": 975,
+     "len": 45,
+     "title": "雅思轻复习",
+     "cat": "study",
+     "plan": true,
+     "done": false,
+     "note": "只看错题本和写作的结构笔记，不做新题。"
+    }
+   ]
+  },
+  "w2026-12-12": {
+   "events": [
+    {
+     "id": "c320261213b0",
+     "d": 1,
+     "s": 900,
+     "len": 90,
+     "title": "MIT PS 最后通读一遍",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "大声读出来，卡住的地方就是要改的地方。"
+    },
+    {
+     "id": "c320261214b1",
+     "d": 2,
+     "s": 690,
+     "len": 90,
+     "title": "MIT 全部检查，提交，截图确认页",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": ""
+    },
+    {
+     "id": "c320261214b4",
+     "d": 2,
+     "s": 975,
+     "len": 45,
+     "title": "悉尼：看 Jessica Davis 的回复，列下一步",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": "如果还没回，写一封简短的跟进邮件。"
+    },
+    {
+     "id": "c320261215b1",
+     "d": 3,
+     "s": 690,
+     "len": 30,
+     "title": "确认 MIT 提交状态和推荐信",
+     "cat": "phd",
+     "plan": true,
+     "done": false,
+     "note": ""
+    }
+   ]
+  }
+ },
+ "todos": [
+  {
+   "id": "c3t1129a",
+   "title": "给 Karavitis 确认 HKPFS 推荐表（12/1 15:59 前）",
+   "cat": "phd",
+   "date": "2026-11-29",
+   "done": false,
+   "note": "来自 Claude 12 月计划表",
+   "at": 1795918000000
+  },
+  {
+   "id": "c3t1129b",
+   "title": "路上听雅思听力 1 个 Section（可选）",
+   "cat": "study",
+   "date": "2026-11-29",
+   "done": false,
+   "note": "来自 Claude 12 月计划表",
+   "at": 1795918000001
+  },
+  {
+   "id": "c3t1129c",
+   "title": "列 proposal 定位修改清单（可选）",
+   "cat": "phd",
+   "date": "2026-11-29",
+   "done": false,
+   "note": "来自 Claude 12 月计划表",
+   "at": 1795918000002
+  },
+  {
+   "id": "c3t1212a",
+   "title": "雅思考试（按确认邮件时间出发）",
+   "cat": "study",
+   "date": "2026-12-12",
+   "done": false,
+   "note": "来自 Claude 12 月计划表",
+   "at": 1795918000003
+  }
+ ],
+ "version": "claude-dec-v3",
+ "title": "Claude 12 月计划 v3"
+}
