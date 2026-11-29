@@ -1224,26 +1224,32 @@ $("importFile").addEventListener("change", async e=>{
   const weeks = (data && typeof data.weeks === "object" && data.weeks) || {};
   const keys = Object.keys(weeks).filter(k => /^w\d{4}-\d{2}-\d{2}$/.test(k));
   const inTodos = sanitizeTodos(data && data.todos);
+  // replacePrefixes: an updated version of the same plan; drop its older, not-yet-done items first
+  const rp = (Array.isArray(data && data.replacePrefixes) ? data.replacePrefixes : []).map(String).filter(x => /^[a-z0-9]{2,8}$/i.test(x));
+  const stale = x => !x.done && rp.some(pre => String(x.id).startsWith(pre));
   const nEv = keys.reduce((a,k)=>a + sanitizeEvents((weeks[k]||{}).events).length, 0);
   if (!nEv && !inTodos.length) { toast("文件里没有可导入的项目"); return; }
   $("setOverlay").classList.remove("show");
-  if (!(await ask(`文件里有 ${nEv} 个时间块${inTodos.length?`、${inTodos.length} 条待办`:""}，要导入吗？已经存在的不会被覆盖。`, "导入"))) return;
+  if (!(await ask(`文件里有 ${nEv} 个时间块${inTodos.length?`、${inTodos.length} 条待办`:""}，要导入吗？${rp.length?"同一份计划的旧版本里还没完成的项目会先被移除，已经完成的保留。":"已经存在的不会被覆盖。"}`, "导入"))) return;
   flushNow();
   let added = 0;
   for (const k of keys){
     const incoming = sanitizeEvents((weeks[k]||{}).events); if (!incoming.length) continue;
     const cur = await readWeekFull(k); if (cur === null) { toast("导入中断，检查网络后再试"); return; }
-    const ids = new Set(cur.events.map(x=>x.id));
-    const fresh = incoming.filter(x=>!ids.has(x.id)); if (!fresh.length) continue;
+    const kept = cur.events.filter(x => !stale(x));
+    const ids = new Set(kept.map(x=>x.id));
+    const fresh = incoming.filter(x=>!ids.has(x.id));
+    if (!fresh.length && kept.length === cur.events.length) continue;
     added += fresh.length;
-    const merged = cur.events.concat(fresh);
+    const merged = kept.concat(fresh);
     if (k === weekKey(weekStart)) { events = merged; changed(); } else writeWeek(k, merged);
   }
   let addedT = 0;
-  if (inTodos.length){
-    const ids = new Set(todos.map(t=>t.id));
+  if (inTodos.length || rp.length){
+    const kept = todos.filter(t => !stale(t));
+    const ids = new Set(kept.map(t=>t.id));
     const fresh = inTodos.filter(t=>!ids.has(t.id));
-    if (fresh.length) { addedT = fresh.length; todos = todos.concat(fresh); todosChanged(); }
+    if (fresh.length || kept.length !== todos.length) { addedT = fresh.length; todos = kept.concat(fresh); todosChanged(); }
   }
   toast(added || addedT ? `已导入 ${added} 个时间块${addedT?`、${addedT} 条待办`:""}` : "都已经导入过了");
 });
