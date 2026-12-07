@@ -79,6 +79,10 @@
 .wsline{position:absolute;left:0;right:0;height:0;pointer-events:none;z-index:3;border-top:2px solid var(--c)}
 .wsline span{position:absolute;right:2px;top:-9px;font-family:var(--font-mono);font-size:10px;line-height:1;padding:2px 4px;border-radius:4px;background:var(--c);color:#fff}
 .wsline.w{--c:var(--wake)} .wsline.s{--c:var(--sleep)}
+.catbars.rate .track{background:var(--rule);border-radius:0 4px 4px 0}
+.plan-rate{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.plan-rate b{font-size:22px;font-family:var(--font-mono);font-weight:500}
+.plan-rate span{color:var(--muted);font-size:12.5px}
 .sleepline{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
 .sleepline b{font-family:var(--font-mono);font-weight:500;color:var(--ink)}
 
@@ -185,6 +189,9 @@ button{cursor:pointer}
 .ev:hover{box-shadow:0 2px 8px rgba(20,30,60,.15)}
 .ev.plan:not(.done){background:color-mix(in srgb,var(--cbg) 40%,var(--sheet));border:1.5px dashed var(--cc);padding-left:6px}
 .ev.plan{padding-right:20px}
+.ev.plan.missed:not(.done){border-color:color-mix(in srgb,var(--now) 65%,var(--cc));background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--now) 7%,var(--sheet)) 0 4px,var(--sheet) 4px 8px)}
+.ev.missed .t{opacity:.75}
+.ev .miss{font-family:var(--font-body);font-weight:700;color:var(--now)}
 .ev .t{font-weight:500;overflow-wrap:anywhere}
 .ev .m{font-family:var(--font-mono);font-size:10.5px;opacity:.8;font-variant-numeric:tabular-nums}
 .ev.short{display:flex;gap:5px;align-items:center;white-space:nowrap}
@@ -233,6 +240,9 @@ hr.sep{border:0;border-top:1px solid var(--rule);margin:2px 0;width:100%}
 
 /* ---------- to-do: day-header rows + drawer ---------- */
 .tdl{display:flex;flex-direction:column;gap:2px;margin-top:2px}
+.td.late .bx{border-color:var(--now)} .td.late .tx{color:var(--now)}
+.td.dropped .bx{background:var(--muted);border-color:var(--muted)} .td.dropped .tx{text-decoration:line-through;color:var(--muted)}
+.td-row.dropped .bx{background:var(--muted);border-color:var(--muted)} .td-row.dropped .tt{text-decoration:line-through;color:var(--muted)}
 .td-ghost{position:fixed;z-index:80;pointer-events:none;background:var(--sheet);color:var(--ink);box-shadow:var(--shadow);padding:5px 10px;border-radius:7px;font-size:12.5px;border-left:3px solid var(--cc);max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:translate(-50%,-130%)}
 .dayhead.drop,.side.drop{outline:2px dashed var(--accent);outline-offset:-3px;background:var(--accent-soft)}
 body.td-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
@@ -432,6 +442,7 @@ body.td-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
     <div class="field"><label for="teNote">备注</label><textarea id="teNote" maxlength="500" placeholder="可选"></textarea></div>
     <div class="actions">
       <button type="button" class="btn danger" id="teDelete">删除</button>
+      <button type="button" class="btn" id="teDrop">放弃</button>
       <button type="button" class="btn" id="teSchedule" title="变成一条提前安排，放到那天的时间轴上">排进时间轴</button>
       <div class="spacer"></div>
       <button type="button" class="btn" id="teCancel">取消</button>
@@ -610,6 +621,12 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 const weekKey = d => "w" + ymd(d);
 const dayDiff = (a,b) => Math.round((a - b) / 864e5);
 const counts = e => !e.plan || e.done;
+// a plan whose end time has passed without being ticked counts as "没做" (derived, nothing is written)
+function isMissed(e, sat){
+  if (!e.plan || e.done) return false;
+  const ln = logicalNow(), dd = dayDiff(ln.day, addDays(sat || weekStart, e.d));
+  return dd > 0 || (dd === 0 && e.s + e.len <= ln.m);
+}
 function toLogical(dt){
   let day = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
   let m = dt.getHours()*60 + dt.getMinutes();
@@ -833,13 +850,13 @@ async function offerMigrate(){
 const minToY = m => (m - settings.start*60) / 60 * hh;
 function totals(list){
   const byDay = Array.from({length:7}, ()=>({})), wk = {};
-  let pend = 0;
+  let pend = 0, missed = 0;
   for (const e of list){
-    if (!counts(e)) { pend++; continue; }
+    if (!counts(e)) { if (isMissed(e)) missed++; else pend++; continue; }
     const c = e.cat || "none";
     byDay[e.d][c] = (byDay[e.d][c]||0) + e.len; wk[c] = (wk[c]||0) + e.len;
   }
-  return {byDay, wk, pend};
+  return {byDay, wk, pend, missed};
 }
 function layoutDay(list){
   list.sort((a,b)=> a.s-b.s || b.len-a.len);
@@ -870,7 +887,8 @@ function renderTop(){
   ).join("") + `<button type="button" class="chip ghost" id="chipAdd">＋ 自定义</button>`;
   const t = totals(events);
   const parts = ORDER_ALL.filter(c=>t.wk[c]>0).map(c=>`<span class="k ${kcls(c)}"><i></i>${catName(c)} <b>${hours(t.wk[c])}h</b></span>`);
-  if (t.pend) parts.push(`<span class="k">提前安排未完成 <b>${t.pend}</b></span>`);
+  if (t.pend) parts.push(`<span class="k">提前安排待做 <b>${t.pend}</b></span>`);
+  if (t.missed) parts.push(`<span class="k">没做 <b>${t.missed}</b></span>`);
   $("summary").innerHTML = events.length ? parts.join("") : `<span>这一周还空着：先点一个预设，再点时间格放进去；或者直接点空白格新建。</span>`;
   const b = $("banner");
   if (armed !== null && settings.presets[armed]) { b.textContent = `点时间格放入「${settings.presets[armed].title}」（${mode==="plan"?"提前安排":"直接记录"}），可以连续放；再点一次标签取消`; b.hidden = false; }
@@ -919,10 +937,11 @@ function renderBoard(){
     if (i === todayIdx && ln.m > S) inner += `<div class="past" style="height:${clamp(minToY(ln.m),0,H)}px"></div>`;
     for (const e of byDay[i]){
       const top = minToY(e.s), h = Math.max(e.len/60*hh - 2, 14), w = 100/e._n, short = h < 34;
-      inner += `<div class="ev ${kcls(e.cat)}${e.plan?" plan":""}${e.done?" done":""}${short?" short":""}" data-id="${e.id}" role="button" tabindex="0"
-        aria-label="${e.plan?(e.done?"已完成的提前安排 ":"提前安排 "):""}${esc(e.title||catName(e.cat))} ${fmt(e.s)} 到 ${fmt(e.s+e.len)}"
+      const miss = isMissed(e);
+      inner += `<div class="ev ${kcls(e.cat)}${e.plan?" plan":""}${e.done?" done":""}${miss?" missed":""}${short?" short":""}" data-id="${e.id}" role="button" tabindex="0"
+        aria-label="${e.plan?(e.done?"已完成的提前安排 ":miss?"没做的提前安排 ":"提前安排 "):""}${esc(e.title||catName(e.cat))} ${fmt(e.s)} 到 ${fmt(e.s+e.len)}"
         style="top:${top+1}px;height:${h}px;left:calc(${w*e._c}% + 2px);width:calc(${w}% - 4px)">
-        <div class="t">${esc(e.title || catName(e.cat))}</div><div class="m">${fmt(e.s)}${short?"":"–"+fmt(e.s+e.len)}</div>
+        <div class="t">${esc(e.title || catName(e.cat))}</div><div class="m">${miss?`<span class="miss">没做</span> `:""}${fmt(e.s)}${short?"":"–"+fmt(e.s+e.len)}</div>
         ${e.plan ? `<button type="button" class="ck" aria-label="${e.done?"标记为未完成":"标记为完成"}">${e.done?"✓":""}</button>` : ""}
         <div class="h" aria-hidden="true"></div></div>`;
     }
@@ -1452,12 +1471,12 @@ grid.addEventListener("click", e=>{
 
 // ---------- to-do list ----------
 // {id,title,cat,date:"YYYY-MM-DD"|"",done,note,at}; one document per user, synced like everything else
-let todos = [], todoT = null, showDone = false;
+let todos = [], todoT = null, showDone = false, showDropped = false;
 function sanitizeTodos(list){
   if (!Array.isArray(list)) return [];
   return list.filter(t => t && typeof t === "object" && t.title).slice(0,500).map(t => ({
     id:String(t.id||uid()).slice(0,40), title:String(t.title).slice(0,80), cat: CATS[t.cat]?t.cat:"",
-    date: /^\d{4}-\d{2}-\d{2}$/.test(t.date||"") ? t.date : "", done:!!t.done, note:String(t.note||"").slice(0,500), at:+t.at||0
+    date: /^\d{4}-\d{2}-\d{2}$/.test(t.date||"") ? t.date : "", done:!!t.done, dropped:!!t.dropped && !t.done, note:String(t.note||"").slice(0,500), at:+t.at||0
   }));
 }
 function todosChanged(opts){
@@ -1474,10 +1493,13 @@ function todosChanged(opts){
 }
 const fmtDay = s => { const [y,m,d] = s.split("-").map(Number); const dt = new Date(y,m-1,d); return `${m}/${d} ${DOW[dt.getDay()]}`; };
 function dayTodosHtml(dateStr){
-  const list = todos.filter(t=>t.date===dateStr).sort((a,b)=>a.done-b.done || a.at-b.at);
+  const rank = t => t.dropped ? 2 : t.done ? 1 : 0;
+  const list = todos.filter(t=>t.date===dateStr).sort((a,b)=>rank(a)-rank(b) || a.at-b.at);
   if (!list.length) return "";
+  const today = ymd(logicalNow().day);
   const shown = list.slice(0,3), more = list.length - shown.length;
-  return `<div class="tdl">${shown.map(t=>`<button type="button" class="td ${kcls(t.cat)}${t.done?" done":""}" data-tid="${t.id}" title="${esc(t.title)}"><span class="bx">${t.done?"✓":""}</span><span class="tx">${esc(t.title)}</span></button>`).join("")}${more>0?`<button type="button" class="td more" data-tmore="1">还有 ${more} 项…</button>`:""}</div>`;
+  return `<div class="tdl">${shown.map(t=>{ const late = !t.done && !t.dropped && t.date < today;
+    return `<button type="button" class="td ${kcls(t.cat)}${t.done?" done":""}${t.dropped?" dropped":""}${late?" late":""}" data-tid="${t.id}" title="${esc(t.title)}${late?"（逾期）":t.dropped?"（已放弃）":""}"><span class="bx">${t.done?"✓":t.dropped?"✕":""}</span><span class="tx">${esc(t.title)}</span></button>`; }).join("")}${more>0?`<button type="button" class="td more" data-tmore="1">还有 ${more} 项…</button>`:""}</div>`;
 }
 function todoDateOptions(sel, val){
   const ln = logicalNow(), opts = [{v:"",t:"没定哪天"}];
@@ -1487,7 +1509,7 @@ function todoDateOptions(sel, val){
 }
 function catOptions(sel, val){ fillSelect(sel, [{v:"",t:"不分类"}, ...CAT_ORDER.map(c=>({v:c,t:CATS[c]}))], val); }
 function renderSide(){
-  const list = todos.filter(t=>!t.done && !t.date).sort((a,b)=>a.at-b.at);
+  const list = todos.filter(t=>!t.done && !t.dropped && !t.date).sort((a,b)=>a.at-b.at);
   $("sideList").innerHTML = list.length ? list.map(t=>`<div class="td-row ${kcls(t.cat)}">
       <button type="button" class="bx" data-tck="${t.id}" aria-label="标记为完成：${esc(t.title)}"></button>
       <button type="button" class="tt" data-tedit="${t.id}">${esc(t.title)}</button></div>`).join("")
@@ -1495,22 +1517,25 @@ function renderSide(){
 }
 function renderTodos(){
   renderSide();
-  const open = todos.filter(t=>!t.done);
+  const open = todos.filter(t=>!t.done && !t.dropped);
   const c = $("todoCount"); c.textContent = open.length; c.hidden = !open.length;
   if (!$("todoDrawer").classList.contains("open")) return;
   const today = ymd(logicalNow().day);
-  const row = t => `<div class="td-row ${kcls(t.cat)}${t.done?" done":""}">
-      <button type="button" class="bx" data-tck="${t.id}" aria-label="${t.done?"标记为未完成":"标记为完成"}：${esc(t.title)}">${t.done?"✓":""}</button>
+  const row = t => { const late = t.date && t.date < today && !t.done && !t.dropped;
+    return `<div class="td-row ${kcls(t.cat)}${t.done?" done":""}${t.dropped?" dropped":""}">
+      <button type="button" class="bx" data-tck="${t.id}" aria-label="${t.done?"标记为未完成":t.dropped?"恢复":"标记为完成"}：${esc(t.title)}">${t.done?"✓":t.dropped?"✕":""}</button>
       <button type="button" class="tt" data-tedit="${t.id}">${esc(t.title)}</button>
-      <span class="dt${t.date && t.date<today && !t.done ? " late":""}">${t.date ? fmtDay(t.date) : (t.cat? catName(t.cat):"")}</span></div>`;
+      <span class="dt${late ? " late":""}">${late?`<button type="button" class="lnk" data-tdrop="${t.id}" title="当作没做、放弃">放弃</button> `:""}${t.date ? fmtDay(t.date) : (t.cat? catName(t.cat):"")}${late?" 逾期":""}</span></div>`; };
   const undated = open.filter(t=>!t.date).sort((a,b)=>a.at-b.at);
   const dated = open.filter(t=>t.date).sort((a,b)=>a.date.localeCompare(b.date) || a.at-b.at);
   const done = todos.filter(t=>t.done).sort((a,b)=>b.at-a.at);
+  const dropped = todos.filter(t=>t.dropped).sort((a,b)=>b.at-a.at);
   let h = "";
   if (!todos.length) h = `<p class="hint">还没有待办。在上面输入，回车就能加上；不选日期就放在「没定哪天」里。</p>`;
   if (dated.length) h += `<section class="td-sec"><h3>定了日期</h3>${dated.map(row).join("")}</section>`;
   if (undated.length) h += `<section class="td-sec"><h3>没定哪天</h3>${undated.map(row).join("")}</section>`;
   if (done.length) h += `<section class="td-sec"><h3>已完成 ${done.length}<button type="button" class="btn" id="tdToggleDone" style="padding:1px 8px;font-size:12px">${showDone?"收起":"展开"}</button>${showDone?`<button type="button" class="btn" id="tdClearDone" style="padding:1px 8px;font-size:12px">清空</button>`:""}</h3>${showDone?done.map(row).join(""):""}</section>`;
+  if (dropped.length) h += `<section class="td-sec"><h3>已放弃 ${dropped.length}<button type="button" class="btn" id="tdToggleDrop" style="padding:1px 8px;font-size:12px">${showDropped?"收起":"展开"}</button>${showDropped?`<button type="button" class="btn" id="tdClearDrop" style="padding:1px 8px;font-size:12px">清空</button>`:""}</h3>${showDropped?dropped.map(row).join(""):""}</section>`;
   $("todoList").innerHTML = h;
 }
 function openTodos(){
@@ -1520,7 +1545,8 @@ function openTodos(){
   if (matchMedia("(pointer:fine)").matches) setTimeout(()=>$("tdTitle").focus(), 50);
 }
 const closeTodos = () => $("todoDrawer").classList.remove("open");
-function toggleTodo(id){ const t = todos.find(x=>x.id===id); if (!t) return; t.done = !t.done; t.at = Date.now(); todosChanged(); }
+function toggleTodo(id){ const t = todos.find(x=>x.id===id); if (!t) return; if (t.dropped) t.dropped = false; else t.done = !t.done; t.at = Date.now(); todosChanged(); }
+function dropTodo(id){ const t = todos.find(x=>x.id===id); if (!t) return; t.dropped = !t.dropped; if (t.dropped) t.done = false; t.at = Date.now(); todosChanged(); toast(t.dropped ? "已放弃，收在「已放弃」里" : "已恢复"); }
 $("todoBtn").onclick = ()=> $("todoDrawer").classList.contains("open") ? closeTodos() : openTodos();
 $("todoClose").onclick = closeTodos;
 $("todoAdd").addEventListener("submit", e=>{
@@ -1545,7 +1571,10 @@ $("sideAdd").addEventListener("submit", e=>{
 $("todoList").addEventListener("click", e=>{
   const ck = e.target.closest("[data-tck]"); if (ck) { toggleTodo(ck.dataset.tck); return; }
   const ed = e.target.closest("[data-tedit]"); if (ed) { openTodoEditor(ed.dataset.tedit); return; }
+  const dp = e.target.closest("[data-tdrop]"); if (dp) { dropTodo(dp.dataset.tdrop); return; }
   if (e.target.id === "tdToggleDone") { showDone = !showDone; renderTodos(); return; }
+  if (e.target.id === "tdToggleDrop") { showDropped = !showDropped; renderTodos(); return; }
+  if (e.target.id === "tdClearDrop") { ask(`清空 ${todos.filter(t=>t.dropped).length} 条已放弃的待办？`, "清空").then(y=>{ if (y) { todos = todos.filter(t=>!t.dropped); todosChanged(); } }); return; }
   if (e.target.id === "tdClearDone") { ask(`清空 ${todos.filter(t=>t.done).length} 条已完成的待办？`, "清空").then(y=>{ if (y) { todos = todos.filter(t=>!t.done); todosChanged(); } }); }
 });
 grid.addEventListener("click", e=>{
@@ -1558,6 +1587,7 @@ let tdEditing = null;
 function openTodoEditor(id){
   const t = todos.find(x=>x.id===id); if (!t) return;
   tdEditing = t;
+  $("teDrop").textContent = t.dropped ? "恢复" : "放弃";
   $("teTitle").value = t.title; $("teDate").value = t.date; catOptions($("teCat"), t.cat); $("teNote").value = t.note;
   $("tdOverlay").classList.add("show");
 }
@@ -1570,6 +1600,7 @@ $("tdForm").addEventListener("submit", e=>{
   Object.assign(tdEditing, {title, date:$("teDate").value, cat:$("teCat").value, note:$("teNote").value.trim()});
   closeTodoEditor(); todosChanged();
 });
+$("teDrop").onclick = ()=>{ if (!tdEditing) return; const id = tdEditing.id; closeTodoEditor(); dropTodo(id); };
 $("teDelete").onclick = ()=>{ if (!tdEditing) return; const id = tdEditing.id; todos = todos.filter(t=>t.id!==id); closeTodoEditor(); todosChanged(); toast("已删除"); };
 $("teSchedule").onclick = ()=>{
   if (!tdEditing) return;
@@ -1623,7 +1654,7 @@ async function renderStats(){
   if (statMode === "week") for (let i=0;i<7;i++){ const d = addDays(start,i); buckets.push({from:d, to:d, label:DOW[d.getDay()].slice(1), sub:md(d)}); }
   else for (let w = satOf(start); w <= end; w = addDays(w,7)) { const f = w < start ? start : w, t = addDays(w,6) > end ? end : addDays(w,6); buckets.push({from:f, to:t, label:md(f), sub:"–"+md(t)}); }
   buckets.forEach(b => b.mins = {});
-  const total = {}, byTitle = {};
+  const total = {}, byTitle = {}, plan = {};
   let missing = 0, idleDays = 0;
   const dayInfo = {};   // ymd -> {w, s} for wake/sleep averages and sleep length (needs the day after the range too)
   for (let w = satOf(start); w <= addDays(end,1); w = addDays(w,7)) {
@@ -1644,6 +1675,13 @@ async function renderStats(){
       const b = buckets.find(b => day >= b.from && day <= b.to); if (b) b.mins.idle = (b.mins.idle||0) + idle;
     }
     for (const e of list) {
+      if (e.plan) {
+        const pday = addDays(w, e.d);
+        if (pday >= start && pday <= end) {
+          const c = CATS[e.cat] ? e.cat : "none", pc = plan[c] || (plan[c] = {done:0, miss:0});
+          if (e.done) pc.done++; else if (isMissed(e, w)) pc.miss++;
+        }
+      }
       if (!counts(e)) continue;
       const day = addDays(w, e.d); if (day < start || day > end) continue;
       const c = CATS[e.cat] ? e.cat : "none";
@@ -1672,6 +1710,15 @@ async function renderStats(){
   if (total.idle) h += `<p class="hint">休息合计 <b>${hours(restSum)}h</b>（放松 ${hours(total.relax||0)}h + 空白 ${hours(total.idle)}h）。没填起床和睡觉的日子不算空白。</p>`;
   else h += `<p class="hint">在每天表头填上起床和睡觉时间，中间没标的空白就会算进休息。</p>`;
   h += sleepLine;
+  // planned blocks: done vs not done (only those whose time has passed; deleted ones don't count)
+  const pcs = STAT_CATS.filter(c => plan[c] && (plan[c].done + plan[c].miss));
+  const pd = pcs.reduce((a,c)=>a+plan[c].done,0), pm = pcs.reduce((a,c)=>a+plan[c].miss,0);
+  let planHtml = "";
+  if (pd + pm) {
+    planHtml += `<h3>提前安排完成情况</h3><div class="plan-rate"><b>${Math.round(pd/(pd+pm)*100)}%</b><span>完成 ${pd} 项 · 没做 ${pm} 项（时间已过、没打勾的算没做；删掉的不算）</span></div>`;
+    planHtml += `<div class="catbars rate">${pcs.map(c=>{ const d=plan[c].done, m=plan[c].miss, r=d/(d+m);
+      return `<div class="cb ${kclsS(c)}"><span class="nm"><i></i>${nm(c)}</span><span class="track"><i style="width:${(r*100).toFixed(1)}%"></i></span><span class="v">${d}/${d+m} <small>${Math.round(r*100)}%</small></span></div>`; }).join("")}</div>`;
+  }
   h += `<div class="catbars">${shown.map(c=>`<div class="cb ${kclsS(c)}"><span class="nm"><i></i>${nm(c)}</span><span class="track"><i style="width:${(total[c]/maxCat*100).toFixed(1)}%"></i></span><span class="v">${hours(total[c])}h <small>${Math.round(total[c]/sum*100)}%</small></span></div>`).join("")}</div>`;
   // stacked columns
   const maxB = Math.max(60, ...buckets.map(b => STAT_CATS.reduce((a,c)=>a+(b.mins[c]||0),0)));
@@ -1686,6 +1733,7 @@ async function renderStats(){
     }).join("")}</div>`;
   h += `<div class="colx">${buckets.map(b=>{ const tot = STAT_CATS.reduce((a,c)=>a+(b.mins[c]||0),0); return `<span><b>${tot?hours(tot):"–"}</b>${b.label}${statMode==="month"?"<br>"+b.sub:""}</span>`; }).join("")}</div>`;
   // breakdown by item within each category (also the table view of the chart)
+  h += planHtml;
   h += `<h3>按项目</h3><table class="brk"><tbody>`;
   for (const c of shown) {
     const items = Object.entries(byTitle).filter(([k])=>k.startsWith(c+"|")).map(([k,v])=>[k.slice(c.length+1), v]).sort((a,b)=>b[1]-a[1]);
