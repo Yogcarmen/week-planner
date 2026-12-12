@@ -992,6 +992,9 @@ function addEvent(o){
   fit(e); events.push(e); changed(); return e;
 }
 const findEv = id => events.find(e=>e.id===id);
+// a sync snapshot can rebuild `events` while the editor is open or a drag is in progress;
+// always write to the block that is on the board now, re-adding it if it vanished
+function liveEv(ev){ const cur = findEv(ev.id); if (cur) return cur; events.push(ev); return ev; }
 
 // ---------- editor ----------
 function fillSelect(sel, opts, val){ sel.innerHTML = opts.map(o=>`<option value="${o.v}"${String(o.v)===String(val)?" selected":""}>${esc(o.t)}</option>`).join(""); }
@@ -1058,7 +1061,7 @@ $("evForm").addEventListener("submit", e=>{
   const f = readForm();
   if (f.len <= 0) { toast("结束时间要晚于开始时间"); return; }
   if (editing.isNew) addEvent(f);
-  else { Object.assign(editing.ev, f); fit(editing.ev); changed(); }
+  else { const cur = liveEv(editing.ev); Object.assign(cur, f); fit(cur); changed(); }
   closeEditor();
 });
 $("evCancel").onclick = closeEditor;
@@ -1407,6 +1410,7 @@ function endDrag(e, cancelled){
   if (dr.active){
     suppressClick = true; setTimeout(()=>suppressClick=false, 60);
     if (!cancelled){
+      dr.ev = liveEv(dr.ev);
       if (dr.mode === "resize" && dr.len !== dr.len0) { dr.ev.len = dr.len; changed(); return; }
       if (dr.mode === "move" && (dr.s !== dr.s0 || dr.d !== dr.d0)) { dr.ev.s = dr.s; dr.ev.d = dr.d; changed(); return; }
     }
@@ -1414,8 +1418,8 @@ function endDrag(e, cancelled){
   }
   if (dr.moved || cancelled) return;
   suppressClick = true; setTimeout(()=>suppressClick=false, 60);
-  if (dr.onCk) { dr.ev.done = !dr.ev.done; changed(); if (dr.ev.done) toast("完成了，已变成实线"); return; }
-  openEditor(dr.ev, false);
+  if (dr.onCk) { dr.ev = liveEv(dr.ev); dr.ev.done = !dr.ev.done; changed(); if (dr.ev.done) toast("完成了，已变成实线"); return; }
+  openEditor(liveEv(dr.ev), false);
 }
 window.addEventListener("pointerup", e=>endDrag(e,false));
 window.addEventListener("pointercancel", e=>endDrag(e,true));
