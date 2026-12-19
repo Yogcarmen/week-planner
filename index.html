@@ -599,7 +599,7 @@ body.td-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 import { firebaseConfig } from "./firebase-config.js";
 
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
-const CATS = {study:"备考", phd:"PhD申请", job:"找工作", life:"生活琐事", relax:"放松"};
+const CATS = {study:"备考", phd:"PhD申请", job:"工作", life:"生活琐事", relax:"放松"};
 const CAT_ORDER = ["study","phd","job","life","relax"];
 const catName = c => CATS[c] || "未定";
 const kcls = c => "k-" + (CATS[c] ? c : "none");
