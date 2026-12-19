@@ -144,10 +144,13 @@ button{cursor:pointer}
 .summary{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);align-items:center}
 .summary b{font-family:var(--font-mono);font-weight:500;color:var(--ink)}
 .summary .k{display:inline-flex;align-items:center;gap:5px}
-.midnight{font-family:var(--font-mono);font-size:12px;color:var(--muted);white-space:nowrap;padding:3px 8px;border:1px solid var(--rule);border-radius:999px}
-.midnight b{font-weight:500;color:var(--ink)}
-.midnight.soon{border-color:#e8a33d;color:#9a5b00}.midnight.soon b{color:#9a5b00}
-.midnight.past{border-color:#e06b5b;color:#b3261e}.midnight.past b{color:#b3261e}
+.midnight{font-family:var(--font-mono);font-size:13px;font-weight:600;white-space:nowrap;padding:4px 11px;border-radius:999px;background:#2f3a8f;color:#fff;letter-spacing:.02em;display:inline-flex;align-items:center;gap:6px}
+.midnight b{font-weight:700;font-size:15px;color:#fff}
+.midnight.mn-soon{background:#d9770b}
+.midnight.mn-past{background:#c62828;animation:mnPulse 2s ease-in-out infinite}
+@keyframes mnPulse{50%{box-shadow:0 0 0 4px rgba(198,40,40,.25)}}
+@media (min-width:900px){ .midnight{order:-1;font-size:14px;padding:5px 13px} .midnight b{font-size:17px} }
+@media (prefers-reduced-motion:reduce){ .midnight.mn-past{animation:none} }
 .summary .k i{width:10px;height:3px;border-radius:2px;display:inline-block;background:var(--cc)}
 .banner{font-size:13px;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:5px 10px}
 
@@ -1898,8 +1901,8 @@ function tickMidnight(){
   const el = $("midnight"); if (!el) return;
   const n = new Date(), m = n.getHours()*60 + n.getMinutes();
   const hm = x => `${Math.floor(x/60)}:${pad(x%60)}`;
-  if (m < 300) { el.className = "midnight past"; el.innerHTML = `已过 0 点 <b>${hm(m)}</b>`; }
-  else { const left = 1440 - m; el.className = "midnight" + (left <= 60 ? " soon" : ""); el.innerHTML = `距 0 点 <b>${hm(left)}</b>`; }
+  if (m < 300) { el.className = "midnight mn-past"; el.innerHTML = `已过 0 点 <b>${hm(m)}</b>`; }
+  else { const left = 1440 - m; el.className = "midnight" + (left <= 60 ? " mn-soon" : ""); el.innerHTML = `距 0 点 <b>${hm(left)}</b>`; }
 }
 tickMidnight(); setInterval(tickMidnight, 15000);
 document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) tickMidnight(); });
