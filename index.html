@@ -144,6 +144,10 @@ button{cursor:pointer}
 .summary{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);align-items:center}
 .summary b{font-family:var(--font-mono);font-weight:500;color:var(--ink)}
 .summary .k{display:inline-flex;align-items:center;gap:5px}
+.midnight{font-family:var(--font-mono);font-size:12px;color:var(--muted);white-space:nowrap;padding:3px 8px;border:1px solid var(--rule);border-radius:999px}
+.midnight b{font-weight:500;color:var(--ink)}
+.midnight.soon{border-color:#e8a33d;color:#9a5b00}.midnight.soon b{color:#9a5b00}
+.midnight.past{border-color:#e06b5b;color:#b3261e}.midnight.past b{color:#b3261e}
 .summary .k i{width:10px;height:3px;border-radius:2px;display:inline-block;background:var(--cc)}
 .banner{font-size:13px;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:5px 10px}
 
@@ -229,7 +233,11 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .check{display:flex;align-items:center;gap:8px;font-size:14px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .quick{display:flex;gap:6px;flex-wrap:wrap}
-.preset-row{display:grid;grid-template-columns:1fr 66px 100px 30px;gap:6px;align-items:center}
+.preset-row{display:grid;grid-template-columns:26px 1fr 66px 100px 30px;gap:6px;align-items:center;background:var(--paper);border-radius:8px}
+.preset-row .grip{cursor:grab;touch-action:none;display:flex;align-items:center;justify-content:center;height:32px;color:var(--muted);border-radius:6px;user-select:none;-webkit-user-select:none}
+.preset-row .grip:hover{background:var(--rule)}
+.preset-row.lifting{box-shadow:0 6px 18px rgba(0,0,0,.18);position:relative;z-index:2;opacity:.95}
+.preset-row.lifting .grip{cursor:grabbing}
 .preset-row input,.preset-row select{border:1px solid var(--rule-strong);background:var(--paper);border-radius:7px;padding:6px 8px;width:100%;min-width:0}
 .lnk{border:0;background:none;padding:0 2px;color:var(--accent);font-size:12px;text-decoration:underline;text-underline-offset:2px}
 .hint{font-size:12px;color:var(--muted);line-height:1.55;margin:0}
@@ -373,6 +381,7 @@ body.td-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
     <div class="summary" id="summary"></div>
     <span class="banner" id="banner" hidden></span>
     <div class="spacer"></div>
+    <span class="midnight" id="midnight" title="离今天 0 点还有多久"></span>
     <button class="btn icon ico" id="statBtn" type="button" title="时间统计" aria-label="时间统计"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><rect x="5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="5" width="3" height="13" rx="1"/><rect x="16" y="14" width="3" height="4" rx="1"/></svg></button>
     <button class="btn icon ico" id="todoBtn" type="button" title="待办" aria-label="待办"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/></svg><span class="badge" id="todoCount" hidden></span></button>
     <div id="pomoBox"></div>
@@ -539,7 +548,7 @@ body.td-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
     </div>
     <p class="hint">过了午夜、还没到时间轴起点的时段算作前一天，适合晚睡的日子。</p>
     <div class="field">
-      <span class="lbl">预设项目（名称 · 分钟 · 类别）</span>
+      <span class="lbl">预设项目（按住左边 ⠿ 上下拖动调顺序，保存后生效）</span>
       <div id="presetRows" style="display:flex;flex-direction:column;gap:6px"></div>
       <div><button type="button" class="btn" id="addPreset">＋ 添加预设</button></div>
     </div>
@@ -1214,7 +1223,7 @@ $("pomoBox").addEventListener("click", e=>{
 
 // ---------- settings ----------
 function presetRow(p){
-  return `<div class="preset-row"><input type="text" maxlength="30" value="${esc(p.title)}" aria-label="预设名称">
+  return `<div class="preset-row"><span class="grip" title="拖动调整顺序" aria-label="拖动调整顺序">⠿</span><input type="text" maxlength="30" value="${esc(p.title)}" aria-label="预设名称">
     <input type="number" min="5" max="720" step="5" value="${p.len}" aria-label="分钟">
     <select aria-label="类别">${[...CAT_ORDER,""].map(c=>`<option value="${c}"${p.cat===c?" selected":""}>${catName(c)}</option>`).join("")}</select>
     <button type="button" class="btn icon" data-del aria-label="删除这个预设">×</button></div>`;
@@ -1235,6 +1244,25 @@ $("acctBox").addEventListener("click", e=>{
   if (e.target.id === "reMigrate") { $("setOverlay").classList.remove("show"); lsSet("migrated:"+store.user.uid, false); offerMigrate(); }
 });
 $("presetRows").addEventListener("click", e=>{ const b = e.target.closest("[data-del]"); if (b) b.parentElement.remove(); });
+// drag the ⠿ handle to reorder presets (mouse and touch); order is saved with the settings form
+(function(){
+  const box = $("presetRows"); let lift = null;
+  box.addEventListener("pointerdown", e=>{
+    const g = e.target.closest(".grip"); if (!g) return;
+    e.preventDefault(); const row = g.parentElement;
+    lift = {row, id:e.pointerId}; row.classList.add("lifting"); g.setPointerCapture(e.pointerId);
+  });
+  box.addEventListener("pointermove", e=>{
+    if (!lift || e.pointerId !== lift.id) return;
+    const rows = [...box.children].filter(r=>r !== lift.row);
+    let before = null;
+    for (const r of rows) { const b = r.getBoundingClientRect(); if (e.clientY < b.top + b.height/2) { before = r; break; } }
+    if (before) { if (lift.row.nextElementSibling !== before) box.insertBefore(lift.row, before); }
+    else if (box.lastElementChild !== lift.row) box.appendChild(lift.row);
+  });
+  const end = e=>{ if (!lift || e.pointerId !== lift.id) return; lift.row.classList.remove("lifting"); lift = null; };
+  box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+})();
 $("addPreset").onclick = ()=>{ $("presetRows").insertAdjacentHTML("beforeend", presetRow({title:"",len:60,cat:"study"})); const ins = $("presetRows").querySelectorAll('input[type=text]'); ins[ins.length-1].focus(); };
 $("setCancel").onclick = ()=> $("setOverlay").classList.remove("show");
 $("setOverlay").addEventListener("pointerdown", e=>{ if (e.target === $("setOverlay")) $("setOverlay").classList.remove("show"); });
@@ -1865,6 +1893,16 @@ renderAll();
 requestAnimationFrame(scrollToNow);
 initStore();
 setInterval(pomoTick, 1000);
+// countdown to midnight; after 0:00 it counts how far past midnight it is (until 05:00)
+function tickMidnight(){
+  const el = $("midnight"); if (!el) return;
+  const n = new Date(), m = n.getHours()*60 + n.getMinutes();
+  const hm = x => `${Math.floor(x/60)}:${pad(x%60)}`;
+  if (m < 300) { el.className = "midnight past"; el.innerHTML = `已过 0 点 <b>${hm(m)}</b>`; }
+  else { const left = 1440 - m; el.className = "midnight" + (left <= 60 ? " soon" : ""); el.innerHTML = `距 0 点 <b>${hm(left)}</b>`; }
+}
+tickMidnight(); setInterval(tickMidnight, 15000);
+document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) tickMidnight(); });
 setInterval(()=>{ if (!drag && !document.querySelector(".overlay.show")) renderBoard(); }, 30000);
 document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) { pomoTick(); if (!drag) renderBoard(); } });
 pomoTick();
